@@ -1,0 +1,16 @@
+[Unit]
+Description=Claude Audit Dashboard Server
+After=network.target
+
+[Service]
+Type=simple
+User=%U
+WorkingDirectory=%h/apps/claude-audit
+ExecStart=%h/apps/claude-audit/bin/claude-audit-serve
+Restart=on-failure
+RestartSec=10
+StandardOutput=append:%h/apps/claude-audit/logs/service.log
+StandardError=append:%h/apps/claude-audit/logs/service.log
+
+[Install]
+WantedBy=default.target

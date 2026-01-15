@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Serve the dashboard via HTTP server."""
+
+import argparse
+import http.server
+import socketserver
+import sys
+from pathlib import Path
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Serve dashboard via HTTP")
+    parser.add_argument("--port", type=int, default=20217, help="Port number (default: 20217)")
+    parser.add_argument("--output-dir", default="output", help="Directory to serve (default: output/)")
+    args = parser.parse_args()
+
+    output_dir = Path(__file__).parent.parent / args.output_dir
+
+    if not output_dir.exists():
+        print(f"ERROR: Directory {output_dir} does not exist", file=sys.stderr)
+        print("Run claude-audit-dashboard first to generate the dashboard", file=sys.stderr)
+        sys.exit(1)
+
+    print("=" * 50)
+    print("DASHBOARD SERVER")
+    print("=" * 50)
+    print(f"Serving: {output_dir.absolute()}")
+    print(f"URL: http://localhost:{args.port}")
+    print("\nPress Ctrl+C to stop")
+    print("=" * 50 + "\n")
+
+    try:
+        socketserver.TCPServer.allow_reuse_address = True
+        with socketserver.TCPServer(("", args.port), http.server.SimpleHTTPRequestHandler) as httpd:
+            # Change to output directory
+            import os
+            os.chdir(output_dir)
+            httpd.serve_forever()
+    except KeyboardInterrupt:
+        print("\n\nServer stopped")
+    except OSError as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        print(f"Port {args.port} may already be in use", file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

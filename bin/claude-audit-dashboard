@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+"""Generate HTML dashboard from ingested data."""
+
+import argparse
+import sys
+from pathlib import Path
+
+# Add parent directory to path
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
+from src.dashboard import generate_dashboard
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Generate HTML dashboard")
+    parser.add_argument("--output-dir", default="output", help="Output directory (default: output/)")
+    args = parser.parse_args()
+
+    output_dir = Path(args.output_dir)
+
+    print(f"Generating dashboard in {output_dir}/...")
+
+    try:
+        index_path = generate_dashboard(output_dir)
+
+        print("\n" + "=" * 50)
+        print("DASHBOARD GENERATED")
+        print("=" * 50)
+        print(f"Location: {index_path.absolute()}")
+        print(f"\nOpen in browser:")
+        print(f"  file://{index_path.absolute()}")
+        print("=" * 50)
+
+    except Exception as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

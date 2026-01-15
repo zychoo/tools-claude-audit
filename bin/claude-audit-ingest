@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Ingest data from source APIs into the database."""
+
+import argparse
+import sys
+from pathlib import Path
+
+# Add parent directory to path
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
+from src.ingest import ingest_all
+from src.database import init_db
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Ingest data from source APIs")
+    parser.add_argument("--force", action="store_true", help="Force reimport of all data")
+    parser.add_argument("--verbose", action="store_true", help="Show verbose output")
+    args = parser.parse_args()
+
+    print("Initializing database...")
+    init_db()
+
+    if args.force:
+        print("Force mode: clearing database and reimporting all data")
+        from src.database import get_db_connection
+        with get_db_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute('DELETE FROM tool_usages')
+            cursor.execute('DELETE FROM code_blocks')
+            cursor.execute('DELETE FROM messages')
+            cursor.execute('DELETE FROM sessions')
+            conn.commit()
+
+    print("Starting data ingestion...")
+
+    try:
+        stats = ingest_all(force=args.force, verbose=args.verbose)
+
+        print("\n" + "=" * 50)
+        print("INGESTION COMPLETE")
+        print("=" * 50)
+        print(f"New sessions: {stats.get('new_sessions', 0)}")
+        print(f"New messages: {stats.get('new_messages', 0)}")
+        print(f"New code blocks: {stats.get('new_code_blocks', 0)}")
+        print(f"New tool usages: {stats.get('new_tool_usages', 0)}")
+        print(f"Errors: {stats.get('errors', 0)}")
+        print("=" * 50)
+
+    except Exception as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        if args.verbose:
+            import traceback
+            traceback.print_exc()
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

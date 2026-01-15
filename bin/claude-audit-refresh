@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Refresh dashboard: ingest data and regenerate HTML (cron-friendly)."""
+
+import argparse
+import sys
+from pathlib import Path
+
+# Add parent directory to path
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
+from src.ingest import ingest_all
+from src.dashboard import generate_dashboard
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Refresh dashboard (ingest + generate)")
+    parser.add_argument("--force", action="store_true", help="Force reimport of all data")
+    parser.add_argument("--verbose", action="store_true", help="Show verbose output")
+    parser.add_argument("--output-dir", default="output", help="Output directory (default: output/)")
+    args = parser.parse_args()
+
+    print("=" * 50)
+    print("REFRESHING DASHBOARD")
+    print("=" * 50)
+
+    # Step 1: Ingest
+    print("\n[1/2] Ingesting data...")
+    try:
+        stats = ingest_all(force=args.force, verbose=args.verbose)
+        print(f"  ✓ {stats.get('conversations', 0)} conversations, {stats.get('messages', 0)} messages")
+    except Exception as e:
+        print(f"ERROR during ingestion: {e}", file=sys.stderr)
+        if args.verbose:
+            import traceback
+            traceback.print_exc()
+        sys.exit(1)
+
+    # Step 2: Generate dashboard
+    print("\n[2/2] Generating dashboard...")
+    try:
+        output_dir = Path(args.output_dir)
+        index_path = generate_dashboard(output_dir)
+        print(f"  ✓ Dashboard at {index_path.absolute()}")
+    except Exception as e:
+        print(f"ERROR during dashboard generation: {e}", file=sys.stderr)
+        sys.exit(1)
+
+    print("\n" + "=" * 50)
+    print("REFRESH COMPLETE")
+    print("=" * 50)
+
+
+if __name__ == "__main__":
+    main()
