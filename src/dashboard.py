@@ -191,6 +191,7 @@ def get_session_detail(db: sqlite3.Connection, session_id: int) -> Dict[str, Any
             type,
             role,
             content,
+            thinking,
             input_tokens,
             output_tokens,
             cost_usd,
@@ -207,10 +208,11 @@ def get_session_detail(db: sqlite3.Connection, session_id: int) -> Dict[str, Any
             'type': row[1],
             'role': row[2],
             'content': (row[3][:100] + '...') if row[3] and len(row[3]) > 100 else (row[3] or ''),
-            'input_tokens': row[4],
-            'output_tokens': row[5],
-            'cost': round(row[6], 6),
-            'is_correction': bool(row[7])
+            'thinking': row[4],
+            'input_tokens': row[5],
+            'output_tokens': row[6],
+            'cost': round(row[7], 6),
+            'is_correction': bool(row[8])
         })
 
     session['messages'] = messages
