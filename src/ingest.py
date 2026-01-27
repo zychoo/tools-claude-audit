@@ -6,7 +6,7 @@ from typing import Set, Dict, Any, List
 from collections import defaultdict
 
 from .database import get_db_connection, init_db
-from .parser import find_jsonl_files, parse_jsonl_file, extract_code_blocks, detect_correction, categorize_code, extract_role, extract_content, extract_usage, extract_tool_uses
+from .parser import find_jsonl_files, parse_jsonl_file, extract_code_blocks, detect_correction, categorize_code, extract_role, extract_content, extract_usage, extract_tool_uses, is_relevant_entry, extract_thinking
 
 
 def get_processed_sessions(conn: sqlite3.Connection) -> Set[str]:
@@ -60,8 +60,8 @@ def ingest_session(conn: sqlite3.Connection, jsonl_path: Path, processed_session
         for msg in messages:
             if msg.get("cwd"):
                 project_path = msg.get("cwd")
+            if not git_branch and msg.get("gitBranch"):
                 git_branch = msg.get("gitBranch")
-                break
         started_at = first_msg.get("timestamp", 0)
         ended_at = last_msg.get("timestamp")
 
@@ -83,8 +83,11 @@ def ingest_session(conn: sqlite3.Connection, jsonl_path: Path, processed_session
             db_session_id = cursor.lastrowid
             stats["new_sessions"] += 1
 
+        # Filter out irrelevant entries (file-history-snapshot, system, meta, etc.)
+        messages = [m for m in messages if is_relevant_entry(m)]
+
         # Process messages
-        total_input = 0
+        max_input = 0  # Track max cumulative input_tokens (context size)
         total_output = 0
         total_cost = 0.0
         correction_count = 0
@@ -95,6 +98,7 @@ def ingest_session(conn: sqlite3.Connection, jsonl_path: Path, processed_session
             msg_data = msg.get("message", {})
             role = extract_role(msg)
             content = extract_content(msg)
+            thinking = extract_thinking(msg)
             content_raw = msg_data.get("content", "")
             timestamp = msg.get("timestamp", 0)
 
@@ -124,21 +128,21 @@ def ingest_session(conn: sqlite3.Connection, jsonl_path: Path, processed_session
             if is_correction:
                 correction_count += 1
 
-            total_input += input_tokens
+            max_input = max(max_input, input_tokens)  # input_tokens is cumulative
             total_output += output_tokens
             total_cost += cost
 
             if verbose and (input_tokens or output_tokens):
-                logger.debug(f"  Running totals: in={total_input} out={total_output} cost=${total_cost:.4f}")
+                logger.debug(f"  Running totals: max_in={max_input} out={total_output} cost=${total_cost:.4f}")
 
             # Insert message
             cursor.execute('''
                 INSERT INTO messages (
-                    session_id, timestamp, type, role, content,
+                    session_id, timestamp, type, role, content, thinking,
                     input_tokens, output_tokens, cache_read_tokens, cache_creation_tokens,
                     cost_usd, is_correction
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ''', (db_session_id, timestamp, msg_type, role, content,
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ''', (db_session_id, timestamp, msg_type, role, content, thinking,
                   input_tokens, output_tokens, cache_read, cache_creation, cost, is_correction))
 
             msg_id = cursor.lastrowid
@@ -184,7 +188,7 @@ def ingest_session(conn: sqlite3.Connection, jsonl_path: Path, processed_session
 
         # Update session totals
         if verbose:
-            logger.debug(f"\nUpdating session {db_session_id} with totals: in={total_input} out={total_output} cost=${total_cost:.4f}")
+            logger.debug(f"\nUpdating session {db_session_id} with totals: max_in={max_input} out={total_output} cost=${total_cost:.4f}")
 
         cursor.execute('''
             UPDATE sessions SET
@@ -195,7 +199,7 @@ def ingest_session(conn: sqlite3.Connection, jsonl_path: Path, processed_session
                 correction_count = ?,
                 status = 'completed'
             WHERE id = ?
-        ''', (total_input, total_output, total_cost, iteration_count, correction_count, db_session_id))
+        ''', (max_input, total_output, total_cost, iteration_count, correction_count, db_session_id))
 
     return stats
 
