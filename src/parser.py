@@ -101,6 +101,17 @@ def extract_content(entry: Dict[str, Any]) -> str:
     return ""
 
 
+def extract_thinking(entry: Dict[str, Any]) -> Optional[str]:
+    """Extract thinking from JSONL entry"""
+    content = entry.get("message", {}).get("content", [])
+    if not isinstance(content, list):
+        return None
+    for item in content:
+        if item.get("type") == "thinking":
+            return item.get("thinking", "")
+    return None
+
+
 def extract_tool_uses(entry: Dict[str, Any]) -> List[Dict[str, Any]]:
     """Extract tool uses from JSONL entry"""
     msg = entry.get("message", {})
@@ -175,3 +186,18 @@ def extract_usage(entry: Dict[str, Any]) -> Dict[str, int]:
         "input_tokens": total_input,
         "output_tokens": output_tokens
     }
+
+
+def is_relevant_entry(entry: Dict[str, Any]) -> bool:
+    """Filter out internal/technical entries that don't provide user value"""
+    entry_type = entry.get("type")
+
+    # Keep only user and assistant messages
+    if entry_type not in ("user", "assistant"):
+        return False
+
+    # Skip technical caveat messages
+    if entry.get("isMeta") is True:
+        return False
+
+    return True

@@ -38,6 +38,7 @@ def init_db() -> None:
             type TEXT NOT NULL,
             role TEXT NOT NULL,
             content TEXT,
+            thinking TEXT,
             input_tokens INTEGER DEFAULT 0,
             output_tokens INTEGER DEFAULT 0,
             cache_read_tokens INTEGER DEFAULT 0,

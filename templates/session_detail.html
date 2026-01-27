@@ -11,6 +11,16 @@
         .message-row { border-left: 3px solid #0d6efd; }
         .message-row.correction { border-left-color: #dc3545; }
         .back-link { margin-bottom: 20px; }
+        .thinking-icon { cursor: pointer; font-size: 1.2em; }
+        .thinking-content {
+            background: #fffbea;
+            font-style: italic;
+            padding: 10px;
+            border-left: 3px solid #ffd700;
+            white-space: pre-wrap;
+            max-height: 300px;
+            overflow-y: auto;
+        }
     </style>
 </head>
 <body>
@@ -116,6 +126,7 @@
                                 <th>Output</th>
                                 <th>Cost</th>
                                 <th>Flag</th>
+                                <th></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -135,7 +146,19 @@
                                     <span class="badge bg-danger">Correction</span>
                                     {% endif %}
                                 </td>
+                                <td>
+                                    {% if msg.thinking %}
+                                    <span class="thinking-icon" onclick="toggleThinking({{ loop.index0 }})">💭</span>
+                                    {% endif %}
+                                </td>
                             </tr>
+                            {% if msg.thinking %}
+                            <tr class="thinking-row" id="thinking-{{ loop.index0 }}" style="display:none">
+                                <td colspan="9">
+                                    <div class="thinking-content">{{ msg.thinking }}</div>
+                                </td>
+                            </tr>
+                            {% endif %}
                             {% endfor %}
                         </tbody>
                     </table>
@@ -143,5 +166,11 @@
             </div>
         </div>
     </div>
+    <script>
+        function toggleThinking(id) {
+            var row = document.getElementById('thinking-' + id);
+            row.style.display = row.style.display === 'none' ? 'table-row' : 'none';
+        }
+    </script>
 </body>
 </html>
